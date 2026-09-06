@@ -98,7 +98,7 @@
                 <button onclick="window.print()" class="btn btn-primary btn-sm px-3 shadow-sm">
                     <i class="bi bi-printer-fill me-1"></i> Print Invoice (A4)
                 </button>
-                <a href="https://wa.me/91{{ customer.phone_number }}?text=Dear%20{{ customer.name }},%20your%20invoice%20{{ invoice.invoice_number }}%20is%20ready%20at%20ROBO%20DIGITAL%20COMPUTERS.%20Total:%20₹{{ service.total_amount }}." target="_blank" class="btn btn-success btn-sm px-3">
+                <a href="{{ whatsapp_invoice_url }}" target="_blank" class="btn btn-success btn-sm px-3">
                     <i class="bi bi-whatsapp me-1"></i> Share on WhatsApp
                 </a>
             </div>
@@ -141,14 +141,20 @@
                     {% if customer.alternate_phone %} / {{ customer.alternate_phone }}{% endif %}
                 </div>
                 <div class="text-muted">{{ customer.address|default:"Musiri / Trichy" }}</div>
+                {% if customer.email %}
+                <div class="text-muted"><i class="bi bi-envelope me-1"></i> {{ customer.email }}</div>
+                {% endif %}
             </div>
 
             <div class="col-sm-6">
-                <div class="text-uppercase fw-bold text-muted mb-1" style="font-size: 11px;">Device Information:</div>
+                <div class="text-uppercase fw-bold text-muted mb-1" style="font-size: 11px;">Device & Service Details:</div>
                 <div><strong>Category:</strong> {{ service.device_type }}</div>
-                <div><strong>Model:</strong> {{ service.brand }} {{ service.model }}</div>
+                <div><strong>Model / Brand:</strong> {{ service.brand }} {{ service.model }}</div>
                 <div><strong>Serial No:</strong> {{ service.serial_number|default:"-" }}</div>
-                <div><strong>Accessories Returned:</strong> {{ service.accessories|default:"None" }}</div>
+                {% if service.complaint %}
+                <div><strong>Reported Problem:</strong> {{ service.complaint }}</div>
+                {% endif %}
+                <div><strong>Accessories Received:</strong> {{ service.accessories|default:"None" }}</div>
             </div>
         </div>
 
@@ -157,30 +163,39 @@
             <table class="table table-invoice mb-0">
                 <thead>
                     <tr>
-                        <th>#</th>
-                        <th>Service / Component Description</th>
-                        <th>Category</th>
-                        <th class="text-end">Amount (₹)</th>
+                        <th style="width: 5%;">#</th>
+                        <th style="width: 55%;">Service / Component Description</th>
+                        <th style="width: 20%;">Category</th>
+                        <th style="width: 20%;" class="text-end">Amount (₹)</th>
                     </tr>
                 </thead>
                 <tbody>
                     <!-- Labor / Service Charge -->
+                    {% if service.service_charge > 0 or not expenses %}
                     <tr>
                         <td>1</td>
                         <td>
-                            <strong>Service & Labor Charge / Chip Level Diagnosis</strong>
-                            <div class="text-muted small">Issue: {{ service.complaint|truncatechars:80 }}</div>
+                            <strong>{{ service.device_type }} Service, Diagnosis & Labor Charges</strong>
+                            <div class="text-muted small">
+                                {% if service.initial_diagnosis %}
+                                    Diagnosis & Work: {{ service.initial_diagnosis }}
+                                {% else %}
+                                    Inspection, hardware/software diagnosis, servicing & testing
+                                {% endif %}
+                            </div>
                         </td>
                         <td><span class="badge bg-light text-dark border">Labor & Repair</span></td>
                         <td class="text-end fw-semibold">₹{{ service.service_charge|floatformat:2 }}</td>
                     </tr>
+                    {% endif %}
 
                     <!-- Spare Parts / Expenses -->
                     {% for exp in expenses %}
                     <tr>
-                        <td>{{ forloop.counter|add:1 }}</td>
+                        <td>{% if service.service_charge > 0 or not expenses %}{{ forloop.counter|add:1 }}{% else %}{{ forloop.counter }}{% endif %}</td>
                         <td>
                             <strong>{{ exp.description }}</strong>
+                            <div class="text-muted small">Replacement Part / Consumable</div>
                         </td>
                         <td><span class="badge bg-light text-dark border">{{ exp.expense_type }}</span></td>
                         <td class="text-end fw-semibold">₹{{ exp.amount|floatformat:2 }}</td>

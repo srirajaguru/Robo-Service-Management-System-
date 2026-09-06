@@ -3,6 +3,7 @@ import json
 import urllib.request
 import urllib.parse
 import logging
+
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
@@ -70,6 +71,27 @@ def payment_message(service, payment) -> str:
         f"Remaining Balance: ₹{service.balance_amount}\n\n"
         f"Thank you,\n"
         f"ROBO DIGITAL COMPUTERS"
+    )
+
+
+def invoice_message(service, invoice=None) -> str:
+    customer_name = service.customer.name if service.customer else "Valued Customer"
+    service_id_str = str(service)
+    device_info = f"{service.device_type} ({service.brand} {service.model})".strip()
+    total_amt = service.total_amount
+    balance_amt = service.balance_amount
+    inv_num = invoice.invoice_number if invoice else "Invoice"
+
+    return (
+        f"Dear {customer_name},\n\n"
+        f"Your Tax Invoice {inv_num} is ready at ROBO DIGITAL COMPUTERS.\n\n"
+        f" Service ID: {service_id_str}\n"
+        f" Device: {device_info}\n"
+        f" Total Amount: ₹{total_amt}\n"
+        f" Balance Due: ₹{balance_amt}\n\n"
+        f"Thank you for choosing ROBO DIGITAL COMPUTERS!\n"
+        f"54A Govt Boys School Opposite, Trichy Road, Musiri\n"
+        f" 8122227042 / 8122227074"
     )
 
 

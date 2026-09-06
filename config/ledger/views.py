@@ -10,7 +10,7 @@ from accounts.decorators import staff_required, admin_required
 from services.models import Service
 from .models import Expense, Payment, LedgerEntry, Invoice
 from .forms import ExpenseForm, PaymentForm, InvoiceForm
-from notification.services.whatsapp import send_whatsapp_notification, payment_message
+from notification.services.whatsapp import send_whatsapp_notification, payment_message, invoice_message, generate_whatsapp_web_url
 
 
 @admin_required
@@ -24,11 +24,12 @@ def ledger_list(request):
     query = request.GET.get('q', '').strip()
     if query:
         entries_qs = entries_qs.filter(
+            Q(description__icontains=query) |
             Q(service__service_id__icontains=query) |
             Q(service__customer__name__icontains=query) |
-            Q(description__icontains=query)
+            Q(service__customer__phone_number__icontains=query)
         )
-
+        
     paginator = Paginator(entries_qs, 30)
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
@@ -40,42 +41,43 @@ def ledger_list(request):
     total_collected = Payment.objects.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     total_outstanding = max(Decimal('0.00'), total_revenue - total_collected)
     net_margin = total_revenue - total_expenses
-
+    
     return render(request, 'ledger/list.html', {
         'entries': page_obj,
         'page_obj': page_obj,
+        'action_choices': LedgerEntry.ACTION_CHOICES,
         'action_filter': action_filter,
+        'selected_action': action_filter,
         'query': query,
         'total_revenue': total_revenue,
         'total_expenses': total_expenses,
         'total_collected': total_collected,
         'total_outstanding': total_outstanding,
         'net_margin': net_margin,
-        'action_choices': LedgerEntry.ACTION_CHOICES,
+        'total_entries': entries_qs.count()
     })
 
 
 @staff_required
 def expense_create(request, service_id):
     service = get_object_or_404(Service, pk=service_id)
-    form = ExpenseForm(request.POST or None)
-    
-    if request.method == 'POST' and form.is_valid():
-        expense = form.save(commit=False)
-        expense.service = service
-        expense.created_by = getattr(request.user, 'staffprofile', None)
-        expense.save()
+    if request.method == 'POST':
+        form = ExpenseForm(request.POST)
+        if form.is_valid():
+            expense = form.save(commit=False)
+            expense.service = service
+            expense.created_by = getattr(request.user, 'staffprofile', None)
+            expense.save()
 
-        # Record in ledger
-        LedgerEntry.objects.create(
-            service=service,
-            action='Expense Added',
-            description=f"Added {expense.expense_type}: {expense.description}",
-            amount=expense.amount,
-            created_by=expense.created_by
-        )
-        messages.success(request, f"Expense of ₹{expense.amount} recorded for {service.service_id}.")
-
+            # Record Ledger Entry
+            LedgerEntry.objects.create(
+                service=service,
+                action='Expense Added',
+                description=f"Added {expense.expense_type}: {expense.description} (₹{expense.amount})",
+                amount=expense.amount,
+                created_by=expense.created_by
+            )
+            messages.success(request, f"Expense '{expense.description}' of ₹{expense.amount} added to service {service.service_id}.")
     return redirect('service_detail', pk=service.pk)
 
 
@@ -83,51 +85,53 @@ def expense_create(request, service_id):
 def expense_delete(request, expense_id):
     expense = get_object_or_404(Expense, pk=expense_id)
     service = expense.service
-    staff = getattr(request.user, 'staffprofile', None)
-    
-    LedgerEntry.objects.create(
-        service=service,
-        action='Other',
-        description=f"Removed Expense: {expense.description} (₹{expense.amount})",
-        amount=-expense.amount,
-        created_by=staff
-    )
-    expense.delete()
-    messages.info(request, "Expense entry deleted and ledger updated.")
+    if request.method == 'POST':
+        amount = expense.amount
+        desc = expense.description
+        expense.delete()
+
+        # Record in ledger
+        LedgerEntry.objects.create(
+            service=service,
+            action='Expense Added',
+            description=f"Removed Expense: {desc} (-₹{amount})",
+            amount=amount,
+            created_by=getattr(request.user, 'staffprofile', None)
+        )
+        messages.success(request, f"Expense '{desc}' removed.")
     return redirect('service_detail', pk=service.pk)
 
 
 @staff_required
 def payment_create(request, service_id):
     service = get_object_or_404(Service, pk=service_id)
-    form = PaymentForm(request.POST or None)
-    
-    if request.method == 'POST' and form.is_valid():
-        payment = form.save(commit=False)
-        payment.service = service
-        payment.received_by = getattr(request.user, 'staffprofile', None)
-        payment.save()
+    if request.method == 'POST':
+        form = PaymentForm(request.POST)
+        if form.is_valid():
+            payment = form.save(commit=False)
+            payment.service = service
+            payment.received_by = getattr(request.user, 'staffprofile', None)
+            payment.save()
 
-        # Record in ledger
-        ref_text = f" (Ref: {payment.reference_number})" if payment.reference_number else ""
-        LedgerEntry.objects.create(
-            service=service,
-            action='Payment Received',
-            description=f"Received ₹{payment.amount} via {payment.payment_method}{ref_text}",
-            amount=payment.amount,
-            created_by=payment.received_by
-        )
-
-        # Notify via WhatsApp
-        if request.POST.get('send_whatsapp') == '1':
-            send_whatsapp_notification(
+            # Record Ledger Entry
+            LedgerEntry.objects.create(
                 service=service,
-                notification_type='Payment',
-                message=payment_message(service, payment),
-                staff_profile=payment.received_by
+                action='Payment Received',
+                description=f"Payment received: ₹{payment.amount} via {payment.payment_method}" + (f" (Ref: {payment.reference_number})" if payment.reference_number else ""),
+                amount=payment.amount,
+                created_by=payment.received_by
             )
 
-        messages.success(request, f"Payment of ₹{payment.amount} recorded. Balance: ₹{service.balance_amount}")
+            # Notify via WhatsApp
+            if request.POST.get('send_whatsapp') == '1':
+                send_whatsapp_notification(
+                    service=service,
+                    notification_type='Payment',
+                    message=payment_message(service, payment),
+                    staff_profile=payment.received_by
+                )
+
+            messages.success(request, f"Payment of ₹{payment.amount} recorded. Balance: ₹{service.balance_amount}")
 
     return redirect('service_detail', pk=service.pk)
 
@@ -141,17 +145,17 @@ def invoice_view(request, service_id):
         messages.warning(request, "Invoices can only be generated after the service is marked Completed or Delivered.")
         return redirect('service_detail', pk=service.pk)
 
+    labor = service.service_charge if service.service_charge is not None and service.service_charge > Decimal('0.00') else Decimal('0.00')
+    parts = service.total_expenses
+    discount = service.discount if service.discount is not None else Decimal('0.00')
+    subtotal = labor + parts
+    total = max(Decimal('0.00'), subtotal - discount)
+    paid = service.total_paid
+    balance = max(Decimal('0.00'), total - paid)
+
     # Get or create invoice record
     invoice = getattr(service, 'invoice', None)
     if not invoice:
-        labor = service.service_charge if service.service_charge > Decimal('0.00') else service.estimated_cost
-        parts = service.total_expenses
-        discount = service.discount
-        subtotal = labor + parts
-        total = max(Decimal('0.00'), subtotal - discount)
-        paid = service.total_paid
-        balance = max(Decimal('0.00'), total - paid)
-
         invoice = Invoice.objects.create(
             service=service,
             labor_charge=labor,
@@ -171,6 +175,22 @@ def invoice_view(request, service_id):
             amount=total,
             created_by=invoice.created_by
         )
+    else:
+        # Keep invoice amounts synchronized with latest service data
+        invoice.labor_charge = labor
+        invoice.parts_charge = parts
+        invoice.discount = discount
+        invoice.sub_total_amount = subtotal
+        invoice.total_amount = total
+        invoice.paid_amount = paid
+        invoice.balance_amount = balance
+        invoice.save()
+
+    inv_msg = invoice_message(service, invoice)
+    whatsapp_invoice_url = generate_whatsapp_web_url(
+        service.customer.phone_number if service.customer else '',
+        inv_msg
+    )
 
     return render(request, 'ledger/invoice.html', {
         'service': service,
@@ -178,6 +198,7 @@ def invoice_view(request, service_id):
         'customer': service.customer,
         'expenses': service.expenses.all(),
         'payments': service.payments.all(),
+        'whatsapp_invoice_url': whatsapp_invoice_url,
         'now': timezone.now(),
     })
 
