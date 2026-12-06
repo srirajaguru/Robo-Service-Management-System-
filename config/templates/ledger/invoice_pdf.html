@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice {{ invoice.invoice_number }} ({{ page_size|upper }}) - ROBO DIGITAL COMPUTERS</title>
+    <style>
+        @page {
+            size: {% if page_size == 'a5' %}A5 portrait{% else %}A4 portrait{% endif %};
+            margin: {% if page_size == 'a5' %}6mm{% else %}10mm{% endif %};
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+            color: #0f172a;
+            background: #ffffff;
+            font-size: {% if page_size == 'a5' %}9.5px{% else %}11.5px{% endif %};
+            line-height: {% if page_size == 'a5' %}1.35{% else %}1.45{% endif %};
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .sheet {
+            width: 100%;
+            max-width: {% if page_size == 'a5' %}530px{% else %}780px{% endif %};
+            margin: 0 auto;
+            padding: {% if page_size == 'a5' %}8px 10px{% else %}14px 18px{% endif %};
+            background: #ffffff;
+            border-top: 4px solid #1d4ed8;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-bottom: 1.5px solid #cbd5e1;
+            margin-bottom: {% if page_size == 'a5' %}8px{% else %}12px{% endif %};
+        }
+
+        .header-table td {
+            vertical-align: top;
+            padding-bottom: {% if page_size == 'a5' %}8px{% else %}12px{% endif %};
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .brand-mark {
+            width: {% if page_size == 'a5' %}24px{% else %}32px{% endif %};
+            height: {% if page_size == 'a5' %}24px{% else %}32px{% endif %};
+            background: #1d4ed8;
+            color: #ffffff;
+            border-radius: 6px;
+            font-weight: 800;
+            font-size: {% if page_size == 'a5' %}11px{% else %}14px{% endif %};
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-name {
+            font-size: {% if page_size == 'a5' %}14px{% else %}18px{% endif %};
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0;
+        }
+
+        .muted {
+            color: #475569;
+            font-size: {% if page_size == 'a5' %}8.5px{% else %}10.5px{% endif %};
+        }
+
+        .inv-meta {
+            text-align: right;
+        }
+
+        .inv-title {
+            font-size: {% if page_size == 'a5' %}13px{% else %}17px{% endif %};
+            font-weight: 800;
+            color: #1d4ed8;
+            letter-spacing: 0.8px;
+            margin: 0 0 2px 0;
+        }
+
+        .inv-number {
+            font-family: Consolas, "Courier New", monospace;
+            font-size: {% if page_size == 'a5' %}10.5px{% else %}12.5px{% endif %};
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .status-pill {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: {% if page_size == 'a5' %}8px{% else %}9px{% endif %};
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .status-paid { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .status-partial { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .status-unpaid { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: {% if page_size == 'a5' %}8px{% else %}12px{% endif %};
+        }
+
+        .info-table td {
+            width: 50%;
+            vertical-align: top;
+            border: 1px solid #cbd5e1;
+            padding: {% if page_size == 'a5' %}6px 8px{% else %}8px 11px{% endif %};
+            background: #f8fafc;
+        }
+
+        .section-label {
+            font-size: {% if page_size == 'a5' %}8px{% else %}9.5px{% endif %};
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #1d4ed8;
+            margin-bottom: 3px;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: {% if page_size == 'a5' %}8px{% else %}12px{% endif %};
+        }
+
+        .items-table th {
+            background: #f1f5f9;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+            font-size: {% if page_size == 'a5' %}8.5px{% else %}10px{% endif %};
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: {% if page_size == 'a5' %}5px 6px{% else %}7px 9px{% endif %};
+            text-align: left;
+        }
+
+        .items-table th.right,
+        .items-table td.right {
+            text-align: right;
+        }
+
+        .items-table td {
+            border: 1px solid #e2e8f0;
+            padding: {% if page_size == 'a5' %}5px 6px{% else %}7px 9px{% endif %};
+            vertical-align: middle;
+        }
+
+        .cat-tag {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 3px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+            font-size: {% if page_size == 'a5' %}8px{% else %}9.5px{% endif %};
+            font-weight: 600;
+        }
+
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: {% if page_size == 'a5' %}8px{% else %}12px{% endif %};
+        }
+
+        .summary-left {
+            width: 54%;
+            vertical-align: top;
+            padding-right: {% if page_size == 'a5' %}8px{% else %}14px{% endif %};
+        }
+
+        .summary-right {
+            width: 46%;
+            vertical-align: top;
+        }
+
+        .box-card {
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            padding: {% if page_size == 'a5' %}6px 8px{% else %}8px 11px{% endif %};
+            margin-bottom: 6px;
+        }
+
+        .totals-grid {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #cbd5e1;
+        }
+
+        .totals-grid td {
+            padding: {% if page_size == 'a5' %}3px 7px{% else %}4px 10px{% endif %};
+            border-bottom: 1px solid #e2e8f0;
+            font-size: {% if page_size == 'a5' %}9.5px{% else %}11px{% endif %};
+        }
+
+        .totals-grid td.val {
+            text-align: right;
+            font-weight: 600;
+        }
+
+        .totals-grid tr.grand td {
+            background: #f1f5f9;
+            border-top: 1.5px solid #0f172a;
+            border-bottom: 1.5px solid #0f172a;
+            font-size: {% if page_size == 'a5' %}11px{% else %}13px{% endif %};
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .totals-grid tr.balance td {
+            font-size: {% if page_size == 'a5' %}10.5px{% else %}12px{% endif %};
+            font-weight: 800;
+        }
+
+        .payments-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: {% if page_size == 'a5' %}8px{% else %}10px{% endif %};
+            font-size: {% if page_size == 'a5' %}8.5px{% else %}10px{% endif %};
+        }
+
+        .payments-table th {
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 4px 7px;
+            text-align: left;
+        }
+
+        .payments-table td {
+            border: 1px solid #e2e8f0;
+            padding: 4px 7px;
+        }
+
+        .terms-list {
+            margin: 3px 0 0 0;
+            padding-left: 15px;
+            color: #475569;
+            font-size: {% if page_size == 'a5' %}8px{% else %}9.5px{% endif %};
+        }
+
+        .sig-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: {% if page_size == 'a5' %}18px{% else %}28px{% endif %};
+        }
+
+        .sig-table td {
+            width: 50%;
+            vertical-align: bottom;
+        }
+
+        .sig-line {
+            display: inline-block;
+            min-width: {% if page_size == 'a5' %}145px{% else %}185px{% endif %};
+            border-top: 1px solid #334155;
+            padding-top: 3px;
+            font-weight: 700;
+            font-size: {% if page_size == 'a5' %}9px{% else %}10.5px{% endif %};
+        }
+
+        .print-bar {
+            background: #f1f5f9;
+            border-bottom: 1px solid #cbd5e1;
+            padding: 8px 16px;
+            text-align: right;
+        }
+
+        .btn-print {
+            background: #1d4ed8;
+            color: #ffffff;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            .sheet { padding: 0; max-width: 100%; border-top: none; }
+        }
+    </style>
+</head>
+<body>
+    {% if auto_print %}
+    <div class="print-bar no-print">
+        <button class="btn-print" onclick="window.print()">Save as PDF / Print ({{ page_size|upper }})</button>
+    </div>
+    {% endif %}
+
+    <div class="sheet">
+        <table class="header-table">
+            <tr>
+                <td style="width: 62%;">
+                    <div class="brand-row">
+                        <span class="brand-mark">RD</span>
+                        <h1 class="brand-name">ROBO DIGITAL COMPUTERS</h1>
+                    </div>
+                    <div class="muted">
+                        54A, Govt Boys School Opposite, Trichy Main Road, Musiri, Tamil Nadu - 621211<br>
+                        <strong>Phone:</strong> 8122227042, 8122227074 &bull; <strong>Email:</strong> robomusiri@gmail.com
+                    </div>
+                </td>
+                <td class="inv-meta" style="width: 38%;">
+                    <div class="inv-title">SERVICE INVOICE</div>
+                    <div class="inv-number">{{ invoice.invoice_number }}</div>
+                    <div class="muted">Date: {{ invoice.invoice_date|date:"d-M-Y" }} &bull; ID: <strong>{{ service.service_id }}</strong></div>
+                    {% if service.payment_status == 'Paid' %}
+                        <span class="status-pill status-paid">Paid in Full</span>
+                    {% elif service.payment_status == 'Partially Paid' %}
+                        <span class="status-pill status-partial">Partially Paid</span>
+                    {% else %}
+                        <span class="status-pill status-unpaid">Balance Unpaid</span>
+                    {% endif %}
+                </td>
+            </tr>
+        </table>
+
+        <table class="info-table">
+            <tr>
+                <td>
+                    <div class="section-label">Billed To</div>
+                    <div style="font-weight: 700; font-size: 1.08em;">{{ customer.name }}</div>
+                    <div>Phone: {{ customer.phone_number }}{% if customer.alternate_phone %} / {{ customer.alternate_phone }}{% endif %}</div>
+                    <div>Address: {{ customer.address|default:"Musiri / Trichy" }}</div>
+                    {% if customer.email %}<div>Email: {{ customer.email }}</div>{% endif %}
+                </td>
+                <td>
+                    <div class="section-label">Device &amp; Service Info</div>
+                    <div><strong>Device:</strong> {{ service.device_type }} &mdash; {{ service.brand }} {{ service.model }}</div>
+                    <div><strong>Serial No:</strong> {{ service.serial_number|default:"-" }}</div>
+                    <div><strong>Problem:</strong> {{ service.complaint|truncatechars:90 }}</div>
+                    <div><strong>Accessories:</strong> {{ service.accessories|default:"None" }}</div>
+                </td>
+            </tr>
+        </table>
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">#</th>
+                    <th style="width: 54%;">Description</th>
+                    <th style="width: 22%;">Category</th>
+                    <th style="width: 18%;" class="right">Amount (₹)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if service.service_charge > 0 or not expenses %}
+                <tr>
+                    <td>1</td>
+                    <td><strong>{{ service.device_type }} Service &amp; Labor Charge</strong></td>
+                    <td><span class="cat-tag">Labor &amp; Service</span></td>
+                    <td class="right"><strong>₹{{ service.service_charge|floatformat:2 }}</strong></td>
+                </tr>
+                {% endif %}
+
+                {% for exp in expenses %}
+                <tr>
+                    <td>{% if service.service_charge > 0 or not expenses %}{{ forloop.counter|add:1 }}{% else %}{{ forloop.counter }}{% endif %}</td>
+                    <td><strong>{{ exp.description }}</strong></td>
+                    <td><span class="cat-tag">{{ exp.expense_type }}</span></td>
+                    <td class="right"><strong>₹{{ exp.amount|floatformat:2 }}</strong></td>
+                </tr>
+                {% endfor %}
+
+                {% if invoice.other_charges > 0 %}
+                <tr>
+                    <td>-</td>
+                    <td><strong>Additional / Other Charges</strong></td>
+                    <td><span class="cat-tag">Other</span></td>
+                    <td class="right"><strong>₹{{ invoice.other_charges|floatformat:2 }}</strong></td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+
+        <table class="summary-table">
+            <tr>
+                <td class="summary-left">
+                    <div class="box-card">
+                        <div class="section-label">Shop UPI / Bank Payment Details</div>
+                        <div><strong>GPay / PhonePe / UPI Phone:</strong> {{ shop_payment.upi_phone }}</div>
+                        {% if shop_payment.upi_id %}<div><strong>UPI ID:</strong> {{ shop_payment.upi_id }}</div>{% endif %}
+                        {% if shop_payment.bank_name %}<div><strong>Bank:</strong> {{ shop_payment.bank_name }}</div>{% endif %}
+                        {% if shop_payment.bank_account %}<div><strong>A/C No:</strong> {{ shop_payment.bank_account }}</div>{% endif %}
+                        {% if shop_payment.bank_ifsc %}<div><strong>IFSC:</strong> {{ shop_payment.bank_ifsc }}</div>{% endif %}
+                    </div>
+
+                    {% if invoice.notes %}
+                    <div class="box-card">
+                        <div class="section-label">Remarks / Warranty Notes</div>
+                        <div>{{ invoice.notes|linebreaksbr }}</div>
+                    </div>
+                    {% endif %}
+                </td>
+
+                <td class="summary-right">
+                    <table class="totals-grid">
+                        {% if totals.labor_total > 0 %}
+                        <tr>
+                            <td>Labor Charges</td>
+                            <td class="val">₹{{ totals.labor_total|floatformat:2 }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if totals.parts_only > 0 %}
+                        <tr>
+                            <td>Parts &amp; Expenses</td>
+                            <td class="val">₹{{ totals.parts_only|floatformat:2 }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if invoice.other_charges > 0 %}
+                        <tr>
+                            <td>Additional Charges</td>
+                            <td class="val">₹{{ invoice.other_charges|floatformat:2 }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if invoice.discount > 0 %}
+                        <tr>
+                            <td>Subtotal</td>
+                            <td class="val">₹{{ invoice.sub_total_amount|floatformat:2 }}</td>
+                        </tr>
+                        <tr style="color: #b91c1c;">
+                            <td>Discount</td>
+                            <td class="val">- ₹{{ invoice.discount|floatformat:2 }}</td>
+                        </tr>
+                        {% endif %}
+                        <tr class="grand">
+                            <td>Grand Total</td>
+                            <td class="val">₹{{ invoice.total_amount|floatformat:2 }}</td>
+                        </tr>
+                        <tr style="color: #15803d;">
+                            <td>Paid Amount</td>
+                            <td class="val">₹{{ invoice.paid_amount|floatformat:2 }}</td>
+                        </tr>
+                        <tr class="balance" style="color: {% if invoice.balance_amount > 0 %}#b91c1c{% else %}#15803d{% endif %};">
+                            <td>Balance Due</td>
+                            <td class="val">₹{{ invoice.balance_amount|floatformat:2 }}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        {% if payments %}
+        <div class="section-label" style="margin-bottom: 3px;">Payment Receipts</div>
+        <table class="payments-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Mode</th>
+                    <th>Reference / UPI ID</th>
+                    <th style="text-align: right;">Amount Paid</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td>{{ p.payment_date|date:"d-M-Y" }}</td>
+                    <td>{{ p.payment_method }}</td>
+                    <td style="font-family: Consolas, monospace;">{{ p.reference_number|default:"Cash" }}</td>
+                    <td style="text-align: right; font-weight: 700; color: #15803d;">₹{{ p.amount|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+
+        <div style="border-top: 1px solid #cbd5e1; padding-top: 6px;">
+            <div class="section-label">Terms &amp; Warranty Conditions</div>
+            <ul class="terms-list">
+                <li>30-day service warranty on chip-level repair / replaced spare component.</li>
+                <li>Warranty void if physical damage, liquid ingress, or warranty seal is broken.</li>
+                <li>Devices uncollected after 60 days of completion are subject to holding charges.</li>
+            </ul>
+        </div>
+
+        <table class="sig-table">
+            <tr>
+                <td style="text-align: right;">
+                    <div class="sig-line">
+                        For ROBO DIGITAL COMPUTERS<br>
+                        <span style="font-weight: 400; color: #64748b;">Authorized Signatory</span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    {% if auto_print %}
+    <script>
+        window.addEventListener('load', function () {
+            window.print();
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

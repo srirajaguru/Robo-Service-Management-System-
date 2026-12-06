@@ -11,17 +11,29 @@ class ExpenseForm(forms.ModelForm):
             'expense_type': forms.Select(attrs={'class': 'form-select'}),
             'description': forms.TextInput(attrs={
                 'class': 'form-control',
-                'placeholder': 'e.g. 8GB DDR4 RAM / Power IC / New Keyboard',
+                'placeholder': 'e.g. Chip-Level Labor / 8GB DDR4 RAM / Power IC',
                 'required': True,
             }),
             'amount': forms.NumberInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'Amount in ₹',
                 'step': '0.01',
-                'min': '0',
+                'min': '0.01',
                 'required': True,
             }),
         }
+
+    def clean_description(self):
+        desc = (self.cleaned_data.get('description') or '').strip()
+        if len(desc) < 2:
+            raise forms.ValidationError("Please enter a valid item or expense description (at least 2 characters).")
+        return desc
+
+    def clean_amount(self):
+        amount = self.cleaned_data.get('amount')
+        if amount is None or amount <= Decimal('0.00'):
+            raise forms.ValidationError("Expense amount must be greater than ₹0.00.")
+        return amount
 
 
 class PaymentForm(forms.ModelForm):

@@ -170,6 +170,9 @@ def service_detail(request, pk):
     progress_form = ProgressUpdateForm()
     expense_form = ExpenseForm()
     payment_form = PaymentForm()
+    active_tab = request.GET.get('tab', 'progress')
+    if active_tab not in {'progress', 'expenses', 'payments', 'ledger'}:
+        active_tab = 'progress'
 
     # Generate one-click WhatsApp web links
     inward_msg_text = inward_message(service)
@@ -190,6 +193,8 @@ def service_detail(request, pk):
         'progress_form': progress_form,
         'expense_form': expense_form,
         'payment_form': payment_form,
+        'expense_type_choices': Expense.EXPENSE_TYPES,
+        'active_tab': active_tab,
         'whatsapp_inward_url': whatsapp_inward_url,
         'whatsapp_completion_url': whatsapp_completion_url,
     })

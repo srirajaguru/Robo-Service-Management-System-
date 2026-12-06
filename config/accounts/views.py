@@ -87,7 +87,7 @@ def get_dashboard_context(user):
 
     # Financial KPIs
     total_revenue = sum((s.total_amount for s in all_services), Decimal('0.00'))
-    total_expenses = Expense.objects.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
+    total_expenses = Expense.objects.exclude(expense_type='Labor').aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     total_collected = Payment.objects.aggregate(total=Sum('amount'))['total'] or Decimal('0.00')
     outstanding_amount = max(Decimal('0.00'), total_revenue - total_collected)
     net_margin = total_revenue - total_expenses

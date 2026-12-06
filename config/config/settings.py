@@ -88,6 +88,9 @@ else:
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
+            'OPTIONS': {
+                'timeout': 20,
+            },
         }
     }
 
@@ -138,3 +141,10 @@ MESSAGE_TAGS = {
     messages.WARNING: 'warning',
     messages.ERROR: 'danger',
 }
+
+# Shop Payment & Invoice Details (Optional - configurable in .env)
+SHOP_UPI_ID = os.getenv("SHOP_UPI_ID", "")
+SHOP_UPI_PHONE = os.getenv("SHOP_UPI_PHONE", "8122227042")
+SHOP_BANK_NAME = os.getenv("SHOP_BANK_NAME", "")
+SHOP_BANK_ACCOUNT = os.getenv("SHOP_BANK_ACCOUNT", "")
+SHOP_BANK_IFSC = os.getenv("SHOP_BANK_IFSC", "")

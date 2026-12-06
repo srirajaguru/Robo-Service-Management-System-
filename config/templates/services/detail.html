@@ -31,6 +31,9 @@
                 <a href="{% url 'invoice_view' service.pk %}" class="btn btn-success shadow-sm">
                     <i class="bi bi-receipt me-1"></i> Print / View Invoice
                 </a>
+                <a href="{% url 'invoice_pdf' service.pk %}?size=a4" class="btn btn-danger shadow-sm">
+                    <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                </a>
             {% endif %}
 
             <a href="{{ whatsapp_inward_url }}" target="_blank" class="btn btn-outline-success" title="Open Inward Message in WhatsApp Web">
@@ -191,13 +194,13 @@
             <h5 class="brand-font mb-3"><i class="bi bi-currency-rupee text-success me-2"></i>Financial & Billing Summary</h5>
 
             <div class="d-flex justify-content-between py-1 border-bottom small">
-                <span>Labor / Service Charge:</span>
-                <strong>₹{{ service.service_charge|floatformat:2 }}</strong>
+                <span>Labor / Service Charges:</span>
+                <strong>₹{{ service.total_labor_amount|floatformat:2 }}</strong>
             </div>
 
             <div class="d-flex justify-content-between py-1 border-bottom small">
-                <span>Parts & Spares Expenses ({{ expenses.count }} items):</span>
-                <strong>₹{{ service.total_expenses|floatformat:2 }}</strong>
+                <span>Parts &amp; Other Expenses ({{ expenses.count }} items):</span>
+                <strong>₹{{ service.parts_expenses_total|floatformat:2 }}</strong>
             </div>
 
             <div class="d-flex justify-content-between py-1 border-bottom small">
@@ -238,22 +241,22 @@
     <div class="card-header bg-white border-bottom">
         <ul class="nav nav-tabs card-header-tabs" id="serviceConsoleTabs" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link active fw-semibold" id="progress-tab" data-bs-toggle="tab" data-bs-target="#progress-pane" type="button" role="tab">
+                <button class="nav-link {% if active_tab == 'progress' or not active_tab %}active{% endif %} fw-semibold" id="progress-tab" data-bs-toggle="tab" data-bs-target="#progress-pane" type="button" role="tab">
                     <i class="bi bi-tools me-1"></i> Work Progress ({{ progress_updates.count }})
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-semibold" id="expenses-tab" data-bs-toggle="tab" data-bs-target="#expenses-pane" type="button" role="tab">
-                    <i class="bi bi-cart-check me-1"></i> Parts & Expenses ({{ expenses.count }})
+                <button class="nav-link {% if active_tab == 'expenses' %}active{% endif %} fw-semibold" id="expenses-tab" data-bs-toggle="tab" data-bs-target="#expenses-pane" type="button" role="tab">
+                    <i class="bi bi-cart-check me-1"></i> Parts &amp; Expenses ({{ expenses.count }})
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-semibold" id="payments-tab" data-bs-toggle="tab" data-bs-target="#payments-pane" type="button" role="tab">
+                <button class="nav-link {% if active_tab == 'payments' %}active{% endif %} fw-semibold" id="payments-tab" data-bs-toggle="tab" data-bs-target="#payments-pane" type="button" role="tab">
                     <i class="bi bi-cash-stack me-1"></i> Payments Received ({{ payments.count }})
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link fw-semibold" id="ledger-tab" data-bs-toggle="tab" data-bs-target="#ledger-pane" type="button" role="tab">
+                <button class="nav-link {% if active_tab == 'ledger' %}active{% endif %} fw-semibold" id="ledger-tab" data-bs-toggle="tab" data-bs-target="#ledger-pane" type="button" role="tab">
                     <i class="bi bi-journal-text me-1"></i> Service Ledger ({{ ledger_entries.count }})
                 </button>
             </li>
@@ -261,7 +264,7 @@
     </div>
 
     <div class="card-body p-4 tab-content" id="serviceConsoleTabsContent">
-        <div class="tab-pane fade show active" id="progress-pane" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'progress' or not active_tab %}show active{% endif %}" id="progress-pane" role="tabpanel">
             <div class="row g-4">
                 <div class="col-lg-7">
                     <h6 class="brand-font mb-3">Technical Progress Updates</h6>
@@ -300,10 +303,10 @@
             </div>
         </div>
 
-        <div class="tab-pane fade" id="expenses-pane" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'expenses' %}show active{% endif %}" id="expenses-pane" role="tabpanel">
             <div class="row g-4">
                 <div class="col-lg-7">
-                    <h6 class="brand-font mb-3">Service Parts & Spares Breakdown</h6>
+                    <h6 class="brand-font mb-3">Service Labor, Parts &amp; Expenses Breakdown</h6>
                     <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle">
                             <thead class="table-light">
@@ -318,19 +321,37 @@
                             <tbody>
                                 {% for e in expenses %}
                                 <tr>
-                                    <td><span class="badge bg-secondary-subtle text-secondary">{{ e.expense_type }}</span></td>
+                                    <td>
+                                        <span class="badge {% if e.expense_type == 'Labor' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}">
+                                            {{ e.expense_type }}
+                                        </span>
+                                    </td>
                                     <td class="fw-semibold">{{ e.description }}</td>
                                     <td class="fw-bold text-primary">₹{{ e.amount|floatformat:2 }}</td>
                                     <td class="small text-muted">{{ e.created_by.name|default:"-" }}</td>
-                                    <td class="text-end">
-                                        <a href="{% url 'expense_delete' e.pk %}" class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete Expense" onclick="return confirm('Remove this expense entry?');">
-                                            <i class="bi bi-trash"></i>
-                                        </a>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary py-0 px-2 me-1 edit-expense-btn"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editExpenseModal"
+                                                data-edit-url="{% url 'expense_edit' e.pk %}"
+                                                data-expense-type="{{ e.expense_type }}"
+                                                data-description="{{ e.description }}"
+                                                data-amount="{{ e.amount }}"
+                                                title="Edit Expense">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form method="post" action="{% url 'expense_delete' e.pk %}" class="d-inline" onsubmit="return confirm('Remove this expense entry?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete Expense">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" class="text-center py-3 text-muted small">No parts or expenses recorded.</td>
+                                    <td colspan="5" class="text-center py-3 text-muted small">No labor, parts, or expenses recorded yet.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -340,7 +361,7 @@
 
                 <div class="col-lg-5">
                     <div class="p-3 border rounded-3 bg-light">
-                        <h6 class="brand-font mb-2"><i class="bi bi-cart-plus me-1"></i> Add Part / Expense</h6>
+                        <h6 class="brand-font mb-2"><i class="bi bi-cart-plus me-1"></i> Add Part / Labor / Expense</h6>
                         <form method="post" action="{% url 'expense_create' service.pk %}">
                             {% csrf_token %}
                             <div class="mb-2">
@@ -348,7 +369,7 @@
                                 {{ expense_form.expense_type }}
                             </div>
                             <div class="mb-2">
-                                <label class="form-label small fw-semibold">Item Description / Part Name</label>
+                                <label class="form-label small fw-semibold">Item Description / Work Name</label>
                                 {{ expense_form.description }}
                             </div>
                             <div class="mb-3">
@@ -364,7 +385,7 @@
             </div>
         </div>
 
-        <div class="tab-pane fade" id="payments-pane" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'payments' %}show active{% endif %}" id="payments-pane" role="tabpanel">
             <div class="row g-4">
                 <div class="col-lg-7">
                     <h6 class="brand-font mb-3">Payments & Settlements Received</h6>
@@ -432,7 +453,7 @@
             </div>
         </div>
 
-        <div class="tab-pane fade" id="ledger-pane" role="tabpanel">
+        <div class="tab-pane fade {% if active_tab == 'ledger' %}show active{% endif %}" id="ledger-pane" role="tabpanel">
             <h6 class="brand-font mb-3">Service Audit Ledger Timeline</h6>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
@@ -469,4 +490,58 @@
         </div>
     </div>
 </div>
+
+<!-- Edit Expense Modal -->
+<div class="modal fade" id="editExpenseModal" tabindex="-1" aria-labelledby="editExpenseModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" id="editExpenseForm" action="">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title brand-font" id="editExpenseModalLabel">
+                        <i class="bi bi-pencil-square text-primary me-1"></i> Edit Part / Labor / Expense
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="editExpenseType">Expense Category</label>
+                        <select name="expense_type" id="editExpenseType" class="form-select" required>
+                            {% for code, label in expense_type_choices %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" for="editExpenseDescription">Item Description / Work Name</label>
+                        <input type="text" name="description" id="editExpenseDescription" class="form-control" required minlength="2">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold" for="editExpenseAmount">Amount (₹)</label>
+                        <input type="number" name="amount" id="editExpenseAmount" class="form-control" step="0.01" min="0.01" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-save me-1"></i> Update Expense
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.edit-expense-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('editExpenseForm').action = btn.dataset.editUrl;
+            document.getElementById('editExpenseType').value = btn.dataset.expenseType;
+            document.getElementById('editExpenseDescription').value = btn.dataset.description;
+            document.getElementById('editExpenseAmount').value = btn.dataset.amount;
+        });
+    });
+});
+</script>
 {% endblock %}

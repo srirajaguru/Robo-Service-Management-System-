@@ -5,6 +5,7 @@ from django.utils import timezone
 
 class Expense(models.Model):
     EXPENSE_TYPES = [
+        ('Labor', 'Labor / Technician Work Charge'),
         ('Spare Part', 'Spare Part (Screen, Keyboard, RAM, SSD, etc.)'),
         ('Motherboard Chip', 'Chip Level / IC / Component'),
         ('Consumable', 'Consumables (Thermal paste, solder, cleaner)'),

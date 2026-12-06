@@ -106,14 +106,32 @@ class Service(models.Model):
         return self.service_id if self.service_id else f"RDC-ID-{self.pk}"
 
     @property
+    def labor_expenses_total(self):
+        """Sum of itemized Labor expenses from ledger.Expense."""
+        total = sum((exp.amount for exp in self.expenses.all() if exp.expense_type == 'Labor'), Decimal('0.00'))
+        return total or Decimal('0.00')
+
+    @property
+    def parts_expenses_total(self):
+        """Sum of non-Labor parts and other expenses from ledger.Expense."""
+        total = sum((exp.amount for exp in self.expenses.all() if exp.expense_type != 'Labor'), Decimal('0.00'))
+        return total or Decimal('0.00')
+
+    @property
+    def total_labor_amount(self):
+        """Base service charge plus any itemized Labor expenses."""
+        charge = self.service_charge if self.service_charge is not None else Decimal('0.00')
+        return charge + self.labor_expenses_total
+
+    @property
     def total_expenses(self):
-        """Sum of all spare parts and additional items from ledger.Expense."""
-        total = sum(exp.amount for exp in self.expenses.all())
+        """Sum of all itemized entries from ledger.Expense."""
+        total = sum((exp.amount for exp in self.expenses.all()), Decimal('0.00'))
         return total or Decimal('0.00')
 
     @property
     def subtotal_amount(self):
-        """Service charge + spare parts."""
+        """Service charge + all itemized expenses."""
         charge = self.service_charge if self.service_charge is not None else Decimal('0.00')
         return charge + self.total_expenses
 
