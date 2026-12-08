@@ -3,6 +3,12 @@ __pycache__/
 *.pyc
 .env
 db.sqlite3
+db.sqlite3-wal
+db.sqlite3-shm
 media/
 staticfiles/
+backups/
+datas/
+logs/
+Open_ROBO_Client.url
 .vscode/
